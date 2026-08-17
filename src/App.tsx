@@ -1,6 +1,7 @@
 import { FormEvent, KeyboardEvent, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useLlm } from "./hooks/useLlm";
+import { useScreenshot } from "./hooks/useScreenshot";
 import "./App.css";
 
 async function hideOverlay() {
@@ -10,9 +11,11 @@ async function hideOverlay() {
 function App() {
   const [prompt, setPrompt] = useState("");
   const { status, busy, error, reply, chat } = useLlm();
+  const screenshot = useScreenshot();
   const online = status?.online === true;
   const hasModels = (status?.models.length ?? 0) > 0;
-  const canAsk = online && hasModels && !busy && prompt.trim().length > 0;
+  const canAsk = online && hasModels && !busy && !screenshot.busy && prompt.trim().length > 0;
+  const bannerError = error ?? screenshot.error;
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -58,16 +61,24 @@ function App() {
           placeholder="Resuma, explique ou analise o que você está estudando…"
           rows={4}
           autoFocus
-          disabled={busy}
+          disabled={busy || screenshot.busy}
         />
         <div className="actions">
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => void screenshot.capture()}
+            disabled={screenshot.busy || busy}
+          >
+            {screenshot.busy ? "Capturando…" : "Capturar tela"}
+          </button>
           <button type="submit" disabled={!canAsk}>
             {busy ? "Pensando…" : "Perguntar"}
           </button>
         </div>
       </form>
 
-      {status?.online && !hasModels && !error ? (
+      {status?.online && !hasModels && !bannerError ? (
         <p className="banner">
           Runtime online, mas sem modelos.
           <span className="hint-line">
@@ -76,11 +87,23 @@ function App() {
         </p>
       ) : null}
 
-      {error ? (
+      {bannerError ? (
         <p className="banner error" role="alert">
-          {error.message}
-          {error.hint ? <span className="hint-line">{error.hint}</span> : null}
+          {bannerError.message}
+          {bannerError.hint ? <span className="hint-line">{bannerError.hint}</span> : null}
         </p>
+      ) : null}
+
+      {screenshot.shot ? (
+        <figure className="preview">
+          <img
+            src={`data:${screenshot.shot.mime};base64,${screenshot.shot.base64}`}
+            alt="Captura de tela"
+          />
+          <figcaption>
+            {screenshot.shot.source} · {Math.round(screenshot.shot.bytes / 1024)} KB
+          </figcaption>
+        </figure>
       ) : null}
 
       {reply ? (

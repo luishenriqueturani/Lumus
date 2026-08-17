@@ -1,8 +1,10 @@
 mod llm;
+mod screenshot;
 
 pub use llm::{ChatReply, LlmClient, LlmError, LlmStatus};
+pub use screenshot::{Capture, CaptureError};
 
-use tauri::State;
+use tauri::{AppHandle, State};
 
 #[tauri::command]
 pub async fn llm_status(client: State<'_, LlmClient>) -> Result<LlmStatus, LlmError> {
@@ -16,4 +18,9 @@ pub async fn llm_chat(
     client: State<'_, LlmClient>,
 ) -> Result<ChatReply, LlmError> {
     client.chat(prompt, model).await
+}
+
+#[tauri::command]
+pub async fn capture_screen(app: AppHandle) -> Result<Capture, CaptureError> {
+    screenshot::capture(&app).await
 }

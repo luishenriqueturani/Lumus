@@ -7,7 +7,7 @@ Fonte local das tarefas do quadro Task Hive. Cada item abaixo é um card; ao con
 | Projeto | [Lumus](http://orangepi.local:8080/projects) |
 | ID | `739533154041335808` |
 | Colunas | A Fazer (`744550540020682752`) → Em Progresso (`744550540301701120`) → Concluído (`744550540536582144`) · Futuro (`744550540796628992`) |
-| Última sincronização | 2026-08-17 |
+| Última sincronização | 2026-08-17 12:21 |
 
 **Fluxo:** implementar → marcar aqui → `PATCH` stage / `POST .../completions` no Task Hive. Não deixar este arquivo e o quadro divergirem.
 
@@ -44,7 +44,8 @@ O killer feature do MVP é screenshot → texto. Ollama aceita imagem na API e t
 - Pesquisa de conversa por voz concluída (pipeline Whisper + Ollama + TTS; pós-MVP)
 - Fase 1.2 (overlay, tray, tema XDG, hotkeys) concluída
 - Fase 1.3 (client OpenAI-compatível + ping/geração) concluída
-- Próximo: Fase 2.1 — captura de tela via portal XDG
+- Fase 2.1 (captura via portal XDG + fallback CLI + Base64) concluída
+- Próximo: Fase 2.2 — ligar hotkey global à captura
 
 ---
 
@@ -76,9 +77,9 @@ O killer feature do MVP é screenshot → texto. Ollama aceita imagem na API e t
 
 ### Fase 2.1 — Captura de tela (portal, não CLI de uma DE)
 
-- [ ] Captura de tela via XDG Desktop Portal (GNOME e KDE) — `744550552058335232`
-- [ ] Implementar captura no Rust (portal + fallback CLI) — `744550552762978304`
-- [ ] Codificar screenshot em Base64 e expor comando Tauri — `744550553517953024`
+- [x] Captura de tela via XDG Desktop Portal (GNOME e KDE) — `744550552058335232`
+- [x] Implementar captura no Rust (portal + fallback CLI) — `744550552762978304`
+- [x] Codificar screenshot em Base64 e expor comando Tauri — `744550553517953024`
 
 ### Fase 2.2 — Atalho global
 
@@ -100,7 +101,7 @@ O killer feature do MVP é screenshot → texto. Ollama aceita imagem na API e t
 ### Fase 3.3 — Preferências
 
 - [ ] Tela de configurações (runtime, atalhos, notificações, API cloud) — `744550559884906496`
-- [ ] Gerenciar modelos nas configurações (baixar, remover, definir o ativo; sugerir qwen2.5vl:7b) — *Task Hive offline, ID na próxima sync*
+- [ ] Gerenciar modelos nas configurações (baixar, remover, definir o ativo; sugerir qwen2.5vl:7b) — `744576487075745792`
 - [ ] Persistir preferências localmente — `744550560581160960`
 
 ### Fase 4 — Testes, docs e distribuição
@@ -196,7 +197,8 @@ src/
 │   ├── ResultPanel.tsx
 │   └── Settings.tsx
 ├── hooks/
-│   └── useLlm.ts
+│   ├── useLlm.ts
+│   └── useScreenshot.ts
 ├── services/
 │   └── tauri.ts
 └── styles/

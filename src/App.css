@@ -164,6 +164,27 @@ textarea:focus {
 .actions {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
+}
+
+.ghost {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 12px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+
+.ghost:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 button[type="submit"] {
@@ -223,6 +244,25 @@ button[type="submit"]:disabled {
 .result p {
   margin: 0;
   white-space: pre-wrap;
+}
+
+.preview {
+  margin: 0 14px 8px;
+}
+
+.preview img {
+  display: block;
+  width: 100%;
+  max-height: 96px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+
+.preview figcaption {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
 }
 
 .notice {

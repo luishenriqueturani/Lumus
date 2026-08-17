@@ -16,7 +16,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::llm_status,
-            commands::llm_chat
+            commands::llm_chat,
+            commands::capture_screen
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
