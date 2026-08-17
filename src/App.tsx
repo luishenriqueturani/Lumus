@@ -1,8 +1,11 @@
-import { FormEvent, KeyboardEvent, useState } from "react";
+import { FormEvent, KeyboardEvent, useEffect, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { Settings } from "./components/Settings";
 import { useHotkey } from "./hooks/useHotkey";
 import { useLlm } from "./hooks/useLlm";
 import { useScreenshot } from "./hooks/useScreenshot";
+import { useSettings } from "./hooks/useSettings";
 import { STUDY_TEMPLATES } from "./prompts";
 import "./App.css";
 
@@ -13,9 +16,11 @@ async function hideOverlay() {
 function App() {
   const [prompt, setPrompt] = useState("");
   const [copied, setCopied] = useState(false);
-  const { status, busy, error, reply, chat, cancel, reset } = useLlm();
+  const [showSettings, setShowSettings] = useState(false);
+  const { status, busy, error, reply, chat, cancel, reset, refreshStatus } = useLlm();
   const screenshot = useScreenshot();
   const hotkey = useHotkey();
+  const settings = useSettings();
   const online = status?.online === true;
   const hasModels = (status?.models.length ?? 0) > 0;
   const needsVision = Boolean(screenshot.shot);
@@ -69,6 +74,20 @@ function App() {
     }
   }
 
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    void listen("open-settings", () => {
+      setShowSettings(true);
+    })
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => {
+        // Fora do Tauri não há eventos de tray.
+      });
+    return () => unlisten?.();
+  }, []);
+
   return (
     <div className="shell">
       <header className="titlebar" data-tauri-drag-region>
@@ -76,16 +95,48 @@ function App() {
           <span className="brand">Lumus</span>
           <StatusPill status={status} />
         </div>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={() => void hideOverlay()}
-          aria-label="Ocultar janela"
-        >
-          ×
-        </button>
+        <div className="titlebar-actions">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => {
+              setShowSettings((open) => {
+                const next = !open;
+                if (next) {
+                  void settings.refresh();
+                } else {
+                  void refreshStatus();
+                }
+                return next;
+              });
+            }}
+            aria-label={showSettings ? "Voltar" : "Configurações"}
+          >
+            {showSettings ? "←" : "⚙"}
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => void hideOverlay()}
+            aria-label="Ocultar janela"
+          >
+            ×
+          </button>
+        </div>
       </header>
 
+      {showSettings ? (
+        <Settings
+          hotkey={hotkey}
+          settings={settings}
+          onClose={() => {
+            setShowSettings(false);
+            void refreshStatus();
+            void settings.refresh();
+          }}
+        />
+      ) : (
+        <>
       <form className="prompt" onSubmit={(event) => void onSubmit(event)}>
         <label htmlFor="prompt">Pergunte ao Lumus</label>
         <textarea
@@ -134,16 +185,16 @@ function App() {
         <p className="banner">
           Runtime online, mas sem modelos.
           <span className="hint-line">
-            Sugestão: {status.preferredVision ?? "qwen2.5vl:7b"}. Por enquanto: ollama pull qwen2.5vl:7b — o download pela UI entra nas configurações.
+            Sugestão: {status.preferredVision ?? "qwen2.5vl:7b"}. Abra as configurações para baixar.
           </span>
         </p>
       ) : null}
 
       {status?.online && hasModels && !status.visionReady && !bannerError ? (
         <p className="banner">
-          Sem modelo de visão para analisar a tela.
+            Sem modelo de visão para analisar a tela.
           <span className="hint-line">
-            ollama pull {status.preferredVision ?? "qwen2.5vl:7b"}
+            Baixe {status.preferredVision ?? "qwen2.5vl:7b"} nas configurações.
           </span>
         </p>
       ) : null}
@@ -215,21 +266,10 @@ function App() {
       <footer className="hints">
         <span>Ctrl+Enter envia</span>
         <span>{hotkey.status?.overlayLabel ?? "Ctrl+Alt+L"} overlay</span>
-        <button
-          type="button"
-          className={`hotkey-chip${hotkey.recording ? " recording" : ""}`}
-          onClick={() => hotkey.setRecording((value) => !value)}
-        >
-          {hotkey.recording
-            ? "Pressione o atalho… Esc cancela"
-            : `Captura ${hotkey.status?.captureLabel ?? "Ctrl+Alt+S"}`}
-        </button>
-        {hotkey.status && hotkey.status.capture !== hotkey.status.captureDefault ? (
-          <button type="button" className="linkish" onClick={() => hotkey.reset()}>
-            Padrão
-          </button>
-        ) : null}
+        <span>Captura {hotkey.status?.captureLabel ?? "Ctrl+Alt+S"}</span>
       </footer>
+        </>
+      )}
     </div>
   );
 }
@@ -242,6 +282,7 @@ function StatusPill({
     models: string[];
     visionModel?: string | null;
     visionReady?: boolean;
+    usingCloud?: boolean;
   } | null;
 }) {
   if (!status) {
@@ -265,9 +306,11 @@ function StatusPill({
   return (
     <span className="pill online">
       <i />
-      {status.visionModel
-        ? `Online · ${status.visionModel}`
-        : "Online, sem visão"}
+      {status.usingCloud
+        ? `Cloud${status.visionModel ? ` · ${status.visionModel}` : ""}`
+        : status.visionModel
+          ? `Online · ${status.visionModel}`
+          : "Online, sem visão"}
     </span>
   );
 }

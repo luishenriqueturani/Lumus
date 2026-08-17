@@ -7,20 +7,22 @@ use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 
-use crate::catalog::{ModelCatalog, PREFERRED_VISION};
+use crate::catalog::{CatalogEntry, ModelCatalog, PREFERRED_VISION};
+use crate::prefs::PrefsStore;
 
-const DEFAULT_BASE_URL: &str = "http://127.0.0.1:11434";
 const PING_TIMEOUT: Duration = Duration::from_secs(2);
 const CHAT_TIMEOUT: Duration = Duration::from_secs(90);
+const PULL_TIMEOUT: Duration = Duration::from_secs(60 * 60);
 const DEFAULT_VISION_PROMPT: &str = "Analise esta captura no contexto de estudo: explique o conteúdo, destaque o essencial e sugira o próximo passo.";
 const REMOTE_CATALOG_STALE_SECS: i64 = 24 * 60 * 60;
 
 #[derive(Clone)]
 pub struct LlmClient {
     http: Client,
-    pub base_url: String,
+    prefs: PrefsStore,
     catalog: Arc<ModelCatalog>,
     cancel: Arc<AtomicBool>,
+    pull_cancel: Arc<AtomicBool>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -33,6 +35,9 @@ pub struct LlmStatus {
     pub vision_ready: bool,
     pub vision_models: Vec<String>,
     pub preferred_vision: String,
+    pub using_cloud: bool,
+    pub notifications: bool,
+    pub chat_model: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -55,6 +60,45 @@ pub struct LlmError {
 pub struct ChatImage {
     pub mime: String,
     pub base64: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PullProgress {
+    pub status: String,
+    pub completed: Option<u64>,
+    pub total: Option<u64>,
+    pub done: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelEntry {
+    pub id: String,
+    pub family: Option<String>,
+    pub vision: bool,
+    pub installed: bool,
+    pub preferred: bool,
+    pub active_vision: bool,
+    pub active_chat: bool,
+}
+
+impl ModelEntry {
+    fn from_catalog(
+        entry: CatalogEntry,
+        active_vision: &Option<String>,
+        active_chat: &Option<String>,
+    ) -> Self {
+        Self {
+            active_vision: active_vision.as_deref() == Some(entry.id.as_str()),
+            active_chat: active_chat.as_deref() == Some(entry.id.as_str()),
+            id: entry.id,
+            family: entry.family,
+            vision: entry.vision,
+            installed: entry.installed,
+            preferred: entry.preferred,
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -218,28 +262,30 @@ impl LlmError {
             hint: None,
         }
     }
+
+    pub(crate) fn from_message(message: String) -> Self {
+        Self::other(message)
+    }
 }
 
 impl LlmClient {
-    pub fn from_env() -> Self {
-        let base_url = std::env::var("LUMUS_LLM_BASE_URL")
-            .ok()
-            .map(|value| value.trim().trim_end_matches('/').to_string())
-            .filter(|value| !value.is_empty())
-            .unwrap_or_else(|| DEFAULT_BASE_URL.to_string());
-
+    pub fn new(prefs: PrefsStore) -> Self {
         let http = Client::builder()
             .connect_timeout(PING_TIMEOUT)
-            .timeout(CHAT_TIMEOUT)
             .build()
             .expect("cliente HTTP");
 
         Self {
             http,
-            base_url,
+            prefs,
             catalog: Arc::new(ModelCatalog::default()),
             cancel: Arc::new(AtomicBool::new(false)),
+            pull_cancel: Arc::new(AtomicBool::new(false)),
         }
+    }
+
+    pub fn prefs(&self) -> &PrefsStore {
+        &self.prefs
     }
 
     pub fn attach_catalog(&self, path: std::path::PathBuf) -> Result<(), String> {
@@ -258,18 +304,50 @@ impl LlmClient {
         }
     }
 
+    pub fn cancel_pull(&self) {
+        self.pull_cancel.store(true, Ordering::SeqCst);
+    }
+
+    fn throw_if_pull_cancelled(&self) -> Result<(), LlmError> {
+        if self.pull_cancel.load(Ordering::SeqCst) {
+            Err(LlmError::cancelled())
+        } else {
+            Ok(())
+        }
+    }
+
     pub async fn status(&self) -> Result<LlmStatus, LlmError> {
-        let models = self.list_models().await?;
-        self.refresh_catalog(&models).await;
+        let prefs = self.prefs.snapshot();
+        let local = prefs.local_base();
+        let (models, local_ok) = match self.list_models_at(&local, false).await {
+            Ok(models) => (models, true),
+            Err(err) if prefs.using_cloud() => (
+                self.list_models_at(&prefs.chat_base(), true)
+                    .await
+                    .map_err(|_| err)?,
+                false,
+            ),
+            Err(err) => return Err(err),
+        };
+        if local_ok {
+            self.refresh_catalog(&models).await;
+        }
         let vision_model = self.pick_vision_model(&models, None).ok();
         let vision_models = self.catalog.installed_vision();
         Ok(LlmStatus {
             online: true,
-            base_url: self.base_url.clone(),
+            base_url: local,
             vision_ready: vision_model.is_some(),
             vision_model,
             vision_models,
-            preferred_vision: self.catalog.preferred_vision(),
+            preferred_vision: prefs
+                .vision_model
+                .clone()
+                .filter(|id| !id.is_empty())
+                .unwrap_or_else(|| self.catalog.preferred_vision()),
+            using_cloud: prefs.using_cloud(),
+            notifications: prefs.notifications,
+            chat_model: prefs.chat_model.clone(),
             models,
         })
     }
@@ -292,14 +370,25 @@ impl LlmClient {
             }
         }
 
-        let models = self.list_models().await?;
+        let prefs = self.prefs.snapshot();
+        let local = prefs.local_base();
+        let use_cloud = prefs.using_cloud() && !has_image;
+        let base = if use_cloud {
+            prefs.chat_base()
+        } else {
+            local
+        };
+
+        let models = self.list_models_at(&base, use_cloud).await?;
         self.throw_if_cancelled()?;
-        self.refresh_catalog(&models).await;
+        if !use_cloud {
+            self.refresh_catalog(&models).await;
+        }
         self.throw_if_cancelled()?;
         let model = if has_image {
             self.pick_vision_model(&models, model)?
         } else {
-            pick_model(&models, model)?
+            self.pick_chat_model(&models, model)?
         };
 
         let content = if let Some(image) = image.filter(|img| !img.base64.is_empty()) {
@@ -320,7 +409,7 @@ impl LlmClient {
             MessageContent::Text(prompt)
         };
 
-        let request = ChatRequest {
+        let payload = ChatRequest {
             model: model.clone(),
             messages: vec![ChatMessage {
                 role: "user".into(),
@@ -329,14 +418,18 @@ impl LlmClient {
             stream: true,
         };
 
-        let response = self
+        let mut request = self
             .http
-            .post(self.url("/v1/chat/completions"))
+            .post(format!("{base}/v1/chat/completions"))
             .timeout(CHAT_TIMEOUT)
-            .json(&request)
+            .json(&payload);
+        if use_cloud {
+            request = self.with_cloud_auth(request);
+        }
+        let response = request
             .send()
             .await
-            .map_err(|err| map_reqwest(err, "gerar texto", &self.base_url))?;
+            .map_err(|err| map_reqwest(err, "gerar texto", &base))?;
         self.throw_if_cancelled()?;
 
         let status = response.status();
@@ -355,7 +448,7 @@ impl LlmClient {
 
         while let Some(item) = stream.next().await {
             self.throw_if_cancelled()?;
-            let bytes = item.map_err(|err| map_reqwest(err, "gerar texto", &self.base_url))?;
+            let bytes = item.map_err(|err| map_reqwest(err, "gerar texto", &base))?;
             buffer.push_str(&String::from_utf8_lossy(&bytes));
 
             while let Some(idx) = buffer.find('\n') {
@@ -381,14 +474,15 @@ impl LlmClient {
         })
     }
 
-    async fn list_models(&self) -> Result<Vec<String>, LlmError> {
-        let response = self
-            .http
-            .get(self.url("/v1/models"))
-            .timeout(PING_TIMEOUT)
+    async fn list_models_at(&self, base: &str, cloud: bool) -> Result<Vec<String>, LlmError> {
+        let mut request = self.http.get(format!("{base}/v1/models")).timeout(PING_TIMEOUT);
+        if cloud {
+            request = self.with_cloud_auth(request);
+        }
+        let response = request
             .send()
             .await
-            .map_err(|err| map_reqwest(err, "verificar o status", &self.base_url))?;
+            .map_err(|err| map_reqwest(err, "verificar o status", base))?;
 
         let status = response.status();
         let body = response
@@ -411,8 +505,18 @@ impl LlmClient {
             .collect())
     }
 
-    fn url(&self, path: &str) -> String {
-        format!("{}{path}", self.base_url)
+    fn with_cloud_auth(&self, request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+        let key = self.prefs.snapshot().cloud_api_key;
+        let key = key.trim();
+        if key.is_empty() {
+            request
+        } else {
+            request.bearer_auth(key)
+        }
+    }
+
+    fn local_url(&self, path: &str) -> String {
+        format!("{}{path}", self.prefs.snapshot().local_base())
     }
 
     async fn refresh_catalog(&self, installed: &[String]) {
@@ -486,12 +590,12 @@ impl LlmClient {
     ) -> Result<(Option<String>, Vec<String>, bool), LlmError> {
         let response = self
             .http
-            .post(self.url("/api/show"))
+            .post(self.local_url("/api/show"))
             .timeout(Duration::from_secs(5))
             .json(&serde_json::json!({ "name": name }))
             .send()
             .await
-            .map_err(|err| map_reqwest(err, "inspecionar o modelo", &self.base_url))?;
+            .map_err(|err| map_reqwest(err, "inspecionar o modelo", &self.prefs.snapshot().local_base()))?;
 
         let status = response.status();
         let body = response
@@ -521,6 +625,14 @@ impl LlmClient {
         if let Some(name) = requested.filter(|value| !value.trim().is_empty()) {
             return Ok(name);
         }
+        if let Some(name) = self
+            .prefs
+            .snapshot()
+            .vision_model
+            .filter(|value| available.iter().any(|installed| installed == value))
+        {
+            return Ok(name);
+        }
         for key in ["LUMUS_VISION_MODEL", "LUMUS_LLM_MODEL"] {
             if let Ok(from_env) = std::env::var(key) {
                 let name = from_env.trim().to_string();
@@ -535,6 +647,206 @@ impl LlmClient {
             .find(|id| available.iter().any(|installed| installed == id))
             .ok_or_else(LlmError::no_vision)
     }
+
+    fn pick_chat_model(
+        &self,
+        available: &[String],
+        requested: Option<String>,
+    ) -> Result<String, LlmError> {
+        if let Some(name) = requested.filter(|value| !value.trim().is_empty()) {
+            return Ok(name);
+        }
+        if let Some(name) = self
+            .prefs
+            .snapshot()
+            .chat_model
+            .filter(|value| available.iter().any(|installed| installed == value))
+        {
+            return Ok(name);
+        }
+        pick_model(available, None)
+    }
+
+    pub fn model_entries(&self) -> Vec<ModelEntry> {
+        let prefs = self.prefs.snapshot();
+        let active_vision = prefs.vision_model.clone().or_else(|| {
+            self.catalog
+                .installed_vision()
+                .into_iter()
+                .next()
+        });
+        let active_chat = prefs.chat_model.clone();
+        let mut entries: Vec<ModelEntry> = self
+            .catalog
+            .entries()
+            .into_iter()
+            .map(|entry| ModelEntry::from_catalog(entry, &active_vision, &active_chat))
+            .collect();
+        if !entries.iter().any(|entry| entry.id == PREFERRED_VISION) {
+            entries.insert(
+                0,
+                ModelEntry {
+                    id: PREFERRED_VISION.into(),
+                    family: None,
+                    vision: true,
+                    installed: false,
+                    preferred: true,
+                    active_vision: false,
+                    active_chat: false,
+                },
+            );
+        }
+        entries
+    }
+
+    pub fn set_active_model(&self, id: String, role: String) -> Result<(), String> {
+        let id = id.trim().to_string();
+        if id.is_empty() {
+            return Err("Informe o modelo.".into());
+        }
+        match role.as_str() {
+            "vision" => {
+                let _ = self.catalog.set_preferred(&id);
+                self.prefs.set_vision_model(Some(id))?;
+            }
+            "chat" => {
+                self.prefs.set_chat_model(Some(id))?;
+            }
+            other => return Err(format!("Papel desconhecido: {other}")),
+        }
+        Ok(())
+    }
+
+    pub async fn pull(
+        &self,
+        name: String,
+        on_progress: Channel<PullProgress>,
+    ) -> Result<Vec<ModelEntry>, LlmError> {
+        let name = name.trim().to_string();
+        if name.is_empty() {
+            return Err(LlmError::other("Informe o modelo para baixar."));
+        }
+        self.pull_cancel.store(false, Ordering::SeqCst);
+        let local = self.prefs.snapshot().local_base();
+        let response = self
+            .http
+            .post(format!("{local}/api/pull"))
+            .timeout(PULL_TIMEOUT)
+            .json(&serde_json::json!({ "model": name, "stream": true }))
+            .send()
+            .await
+            .map_err(|err| map_reqwest(err, "baixar o modelo", &local))?;
+
+        let status = response.status();
+        if !status.is_success() {
+            let body = response
+                .text()
+                .await
+                .map_err(|err| LlmError::other(err.to_string()))?;
+            return Err(parse_api_error(status.as_u16(), &body));
+        }
+
+        let mut stream = response.bytes_stream();
+        let mut buffer = String::new();
+        while let Some(item) = stream.next().await {
+            self.throw_if_pull_cancelled()?;
+            let bytes = item.map_err(|err| map_reqwest(err, "baixar o modelo", &local))?;
+            buffer.push_str(&String::from_utf8_lossy(&bytes));
+            while let Some(idx) = buffer.find('\n') {
+                self.throw_if_pull_cancelled()?;
+                let line = buffer[..idx].trim().to_string();
+                buffer.drain(..=idx);
+                if line.is_empty() {
+                    continue;
+                }
+                consume_pull_line(&line, &on_progress)?;
+            }
+        }
+        if !buffer.trim().is_empty() {
+            consume_pull_line(buffer.trim(), &on_progress)?;
+        }
+
+        let _ = on_progress.send(PullProgress {
+            status: "success".into(),
+            completed: None,
+            total: None,
+            done: true,
+        });
+
+        let models = self.list_models_at(&local, false).await?;
+        self.refresh_catalog(&models).await;
+        if self.prefs.snapshot().vision_model.is_none() && name.contains("vl") {
+            let _ = self.set_active_model(name, "vision".into());
+        }
+        Ok(self.model_entries())
+    }
+
+    pub async fn delete_model(&self, name: String) -> Result<Vec<ModelEntry>, LlmError> {
+        let name = name.trim().to_string();
+        if name.is_empty() {
+            return Err(LlmError::other("Informe o modelo para remover."));
+        }
+        let local = self.prefs.snapshot().local_base();
+        let response = self
+            .http
+            .delete(format!("{local}/api/delete"))
+            .timeout(Duration::from_secs(30))
+            .json(&serde_json::json!({ "model": name }))
+            .send()
+            .await
+            .map_err(|err| map_reqwest(err, "remover o modelo", &local))?;
+
+        let status = response.status();
+        if !status.is_success() {
+            let body = response
+                .text()
+                .await
+                .map_err(|err| LlmError::other(err.to_string()))?;
+            return Err(parse_api_error(status.as_u16(), &body));
+        }
+
+        let prefs = self.prefs.snapshot();
+        if prefs.vision_model.as_deref() == Some(name.as_str()) {
+            let _ = self.prefs.set_vision_model(None);
+        }
+        if prefs.chat_model.as_deref() == Some(name.as_str()) {
+            let _ = self.prefs.set_chat_model(None);
+        }
+
+        let models = self.list_models_at(&local, false).await.unwrap_or_default();
+        self.refresh_catalog(&models).await;
+        Ok(self.model_entries())
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct PullLine {
+    #[serde(default)]
+    status: Option<String>,
+    #[serde(default)]
+    error: Option<String>,
+    #[serde(default)]
+    completed: Option<u64>,
+    #[serde(default)]
+    total: Option<u64>,
+}
+
+fn consume_pull_line(line: &str, on_progress: &Channel<PullProgress>) -> Result<(), LlmError> {
+    let parsed: PullLine =
+        serde_json::from_str(line).map_err(|err| LlmError::other(err.to_string()))?;
+    if let Some(error) = parsed.error.filter(|value| !value.is_empty()) {
+        return Err(LlmError::http(500, &error));
+    }
+    let status = parsed.status.unwrap_or_else(|| "baixando".into());
+    on_progress
+        .send(PullProgress {
+            status,
+            completed: parsed.completed,
+            total: parsed.total,
+            done: false,
+        })
+        .map_err(|err| LlmError::other(err.to_string()))?;
+    Ok(())
 }
 
 fn consume_sse_line(

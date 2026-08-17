@@ -2,21 +2,28 @@ mod catalog;
 mod commands;
 mod hotkey;
 mod overlay;
+mod prefs;
 mod tray;
 
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let prefs = prefs::PrefsStore::default();
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(hotkey::plugin())
-        .manage(commands::LlmClient::from_env())
+        .manage(prefs.clone())
+        .manage(commands::LlmClient::new(prefs))
         .manage(hotkey::Hotkeys::default())
         .setup(|app| {
             tray::install(app)?;
             hotkey::register(app.handle());
+            if let Ok(dir) = app.path().app_config_dir() {
+                app.state::<prefs::PrefsStore>()
+                    .load(prefs::prefs_path(&dir));
+            }
             if let Ok(dir) = app.path().app_data_dir() {
                 if let Err(err) = app
                     .state::<commands::LlmClient>()
@@ -31,6 +38,12 @@ pub fn run() {
             commands::llm_status,
             commands::llm_chat,
             commands::llm_cancel,
+            commands::settings::llm_pull,
+            commands::settings::llm_cancel_pull,
+            commands::settings::llm_delete,
+            commands::settings::llm_set_model,
+            commands::settings::settings_get,
+            commands::settings::settings_set,
             commands::capture_screen,
             hotkey::hotkey_status,
             hotkey::set_capture_hotkey

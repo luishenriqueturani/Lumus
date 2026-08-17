@@ -95,7 +95,7 @@ Tarefas detalhadas: [`todo.md`](./todo.md) (espelho do [Task Hive](http://orange
 
 - [x] Modelo de visão (`qwen2.5vl:7b`) + streaming.
 - [x] Overlay de progresso, copiar resultado e notificações.
-- [ ] Tela de configurações e persistência.
+- [x] Tela de configurações, gestão de modelos e persistência.
 
 ### Fase 4 — Qualidade e distribuição
 

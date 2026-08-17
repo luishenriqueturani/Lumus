@@ -7,7 +7,7 @@ Fonte local das tarefas do quadro Task Hive. Cada item abaixo é um card; ao con
 | Projeto | [Lumus](http://orangepi.local:8080/projects) |
 | ID | `739533154041335808` |
 | Colunas | A Fazer (`744550540020682752`) → Em Progresso (`744550540301701120`) → Concluído (`744550540536582144`) · Futuro (`744550540796628992`) |
-| Última sincronização | 2026-08-17 15:06 |
+| Última sincronização | 2026-08-17 15:20 |
 
 **Fluxo:** implementar → marcar aqui → `PATCH` stage / `POST .../completions` no Task Hive. Não deixar este arquivo e o quadro divergirem.
 
@@ -48,7 +48,8 @@ O killer feature do MVP é screenshot → texto. Ollama aceita imagem na API e t
 - Fase 2.2 (atalho global de captura, personalizável) concluída
 - Fase 3.1 (visão qwen2.5vl:7b, streaming e templates) concluída
 - Fase 3.2 (progresso com cancelar, copiar resultado, notificações) concluída
-- Próximo: Fase 3.3 — configurações, gestão de modelos, persistência
+- Fase 3.3 (configurações, modelos, persistência) concluída
+- Próximo: Fase 4 — testes, docs e distribuição
 
 ---
 
@@ -103,9 +104,9 @@ O killer feature do MVP é screenshot → texto. Ollama aceita imagem na API e t
 
 ### Fase 3.3 — Preferências
 
-- [ ] Tela de configurações (runtime, atalhos, notificações, API cloud) — `744550559884906496`
-- [ ] Gerenciar modelos nas configurações (baixar, remover, definir o ativo; sugerir qwen2.5vl:7b) — `744576487075745792`
-- [ ] Persistir preferências localmente — `744550560581160960`
+- [x] Tela de configurações (runtime, atalhos, notificações, API cloud) — `744550559884906496`
+- [x] Gerenciar modelos nas configurações (baixar, remover, definir o ativo; sugerir qwen2.5vl:7b) — `744576487075745792`
+- [x] Persistir preferências localmente — `744550560581160960`
 
 ### Fase 4 — Testes, docs e distribuição
 
@@ -183,11 +184,12 @@ src-tauri/src/
 ├── main.rs
 ├── lib.rs
 ├── catalog.rs           # SQLite: modelos instalados + visão (Ollama /api/show)
+├── prefs.rs             # settings.json (runtime, cloud, notificações, modelo ativo)
 ├── commands/
 │   ├── mod.rs
 │   ├── llm.rs           # client OpenAI-compatível (Ollama / llama.cpp)
 │   ├── screenshot.rs    # ashpd portal + fallback CLI
-│   └── settings.rs
+│   └── settings.rs      # preferências, pull/delete de modelos
 ├── hotkey.rs
 └── utils/
     ├── mod.rs
@@ -196,15 +198,13 @@ src-tauri/src/
 
 src/
 ├── components/
-│   ├── MainWindow.tsx
-│   ├── TrayIcon.tsx
-│   ├── ResultPanel.tsx
 │   └── Settings.tsx
 ├── prompts.ts           # templates de estudo
 ├── hooks/
 │   ├── useLlm.ts
 │   ├── useScreenshot.ts
-│   └── useHotkey.ts
+│   ├── useHotkey.ts
+│   └── useSettings.ts
 ├── services/
 │   └── tauri.ts
 └── styles/

@@ -13,6 +13,9 @@ export type LlmStatus = {
   visionReady?: boolean;
   visionModels?: string[];
   preferredVision?: string;
+  usingCloud?: boolean;
+  notifications?: boolean;
+  chatModel?: string | null;
 };
 
 export type ChatReply = {

@@ -3,7 +3,7 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{params, Connection, OptionalExtension};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 const SEED_JSON: &str = include_str!("../models-catalog.json");
 const STALE_SECS: i64 = 24 * 60 * 60;
@@ -41,6 +41,16 @@ struct SeedModel {
     vision: bool,
     #[serde(default)]
     preferred: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogEntry {
+    pub id: String,
+    pub family: Option<String>,
+    pub vision: bool,
+    pub installed: bool,
+    pub preferred: bool,
 }
 
 pub struct ModelCatalog {
@@ -168,6 +178,44 @@ impl ModelCatalog {
             |row| row.get(0),
         )
         .unwrap_or(fallback)
+    }
+
+    pub fn set_preferred(&self, id: &str) -> Result<(), String> {
+        let guard = self.conn.lock().map_err(|err| err.to_string())?;
+        let conn = guard.as_ref().ok_or("catálogo ainda não foi aberto")?;
+        conn.execute(
+            "UPDATE model_catalog SET preferred = CASE WHEN id = ?1 THEN 1 ELSE 0 END",
+            params![id],
+        )
+        .map_err(|err| err.to_string())?;
+        Ok(())
+    }
+
+    pub fn entries(&self) -> Vec<CatalogEntry> {
+        let Ok(guard) = self.conn.lock() else {
+            return Vec::new();
+        };
+        let Some(conn) = guard.as_ref() else {
+            return Vec::new();
+        };
+        let Ok(mut stmt) = conn.prepare(
+            "SELECT id, family, is_vision, installed, preferred FROM model_catalog
+             ORDER BY preferred DESC, installed DESC, id ASC",
+        ) else {
+            return Vec::new();
+        };
+        stmt.query_map([], |row| {
+            Ok(CatalogEntry {
+                id: row.get(0)?,
+                family: row.get(1)?,
+                vision: row.get::<_, i64>(2)? != 0,
+                installed: row.get::<_, i64>(3)? != 0,
+                preferred: row.get::<_, i64>(4)? != 0,
+            })
+        })
+        .ok()
+        .map(|rows| rows.filter_map(Result::ok).collect())
+        .unwrap_or_default()
     }
 
     pub fn installed_vision(&self) -> Vec<String> {

@@ -1,5 +1,6 @@
 mod llm;
 pub mod screenshot;
+pub mod settings;
 
 pub use llm::{ChatImage, ChatReply, LlmClient, LlmError, LlmStatus};
 pub use screenshot::{Capture, CaptureError};
@@ -24,7 +25,7 @@ pub async fn llm_chat(
     client: State<'_, LlmClient>,
 ) -> Result<ChatReply, LlmError> {
     let result = client.chat(prompt, model, image, on_chunk).await;
-    notify_chat(&app, &result);
+    notify_chat(&app, &client, &result);
     result
 }
 
@@ -38,7 +39,10 @@ pub async fn capture_screen(app: AppHandle) -> Result<Capture, CaptureError> {
     screenshot::capture(&app).await
 }
 
-fn notify_chat(app: &AppHandle, result: &Result<ChatReply, LlmError>) {
+fn notify_chat(app: &AppHandle, client: &LlmClient, result: &Result<ChatReply, LlmError>) {
+    if !client.prefs().notifications_enabled() {
+        return;
+    }
     let visible = app
         .get_webview_window("main")
         .and_then(|win| win.is_visible().ok())
@@ -67,3 +71,4 @@ fn notify_chat(app: &AppHandle, result: &Result<ChatReply, LlmError>) {
         .body(body)
         .show();
 }
+
