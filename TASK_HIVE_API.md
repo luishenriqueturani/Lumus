@@ -341,6 +341,6 @@ Fonte das tarefas locais: [`docs/TODO.md`](./docs/TODO.md).
 | ID | `739533154041335808` |
 | UI | http://orangepi.local:8080/projects |
 | Colunas | A Fazer (`744550540020682752`) → Em Progresso (`744550540301701120`) → Concluído (`744550540536582144`) · Futuro (`744550540796628992`) |
-| Tarefas | 52: ambiente + pesquisas (visão e voz) em **Concluído** (5); MVP restante em **A Fazer** (27); pós-MVP em **Futuro** (20, incl. conversa por voz) |
+| Tarefas | 52: ambiente + pesquisas + Fase 1.2 em **Concluído** (11); MVP restante em **A Fazer** (21); pós-MVP em **Futuro** (20) |
 
 Fonte das tarefas locais: [`todo.md`](./todo.md).

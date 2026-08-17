@@ -1,50 +1,63 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
+import { FormEvent, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./App.css";
 
-function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+async function hideOverlay() {
+  await getCurrentWindow().hide();
+}
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
+function App() {
+  const [prompt, setPrompt] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+
+  function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    const text = prompt.trim();
+    if (!text) {
+      return;
+    }
+    setNotice(
+      "A conexão com a IA local entra na próxima fase. Por enquanto o overlay, a bandeja e os atalhos já funcionam.",
+    );
   }
 
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
+    <div className="shell">
+      <header className="titlebar" data-tauri-drag-region>
+        <span className="brand">Lumus</span>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => void hideOverlay()}
+          aria-label="Ocultar janela"
+        >
+          ×
+        </button>
+      </header>
 
-      <div className="row">
-        <a href="https://vitejs.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://reactjs.org" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
-
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
+      <form className="prompt" onSubmit={onSubmit}>
+        <label htmlFor="prompt">Pergunte ao Lumus</label>
+        <textarea
+          id="prompt"
+          value={prompt}
+          onChange={(event) => setPrompt(event.target.value)}
+          placeholder="Resuma, explique ou analise o que você está estudando…"
+          rows={4}
+          autoFocus
         />
-        <button type="submit">Greet</button>
+        <div className="actions">
+          <button type="submit">Perguntar</button>
+        </div>
       </form>
-      <p>{greetMsg}</p>
-    </main>
+
+      {notice ? <p className="notice">{notice}</p> : null}
+
+      <footer className="hints">
+        <span>Ctrl+Alt+L</span>
+        <span>Tecla Copilot</span>
+        <span>Bandeja do sistema</span>
+      </footer>
+    </div>
   );
 }
 

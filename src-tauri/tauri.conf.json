@@ -12,9 +12,21 @@
   "app": {
     "windows": [
       {
-        "title": "lumus",
-        "width": 800,
-        "height": 600
+        "label": "main",
+        "title": "Lumus",
+        "width": 440,
+        "height": 280,
+        "minWidth": 360,
+        "minHeight": 220,
+        "center": true,
+        "resizable": true,
+        "maximizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "decorations": false,
+        "shadow": true,
+        "visible": true,
+        "focus": true
       }
     ],
     "security": {

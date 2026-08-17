@@ -42,7 +42,8 @@ O killer feature do MVP é screenshot → texto. Ollama aceita imagem na API e t
 - Fase 1.1 (ambiente) concluída
 - Pesquisa de runtimes de IA concluída (Ollama + visão)
 - Pesquisa de conversa por voz concluída (pipeline Whisper + Ollama + TTS; pós-MVP)
-- Próximo: Fase 1.2 — overlay, tray, tema XDG, hotkeys
+- Fase 1.2 (overlay, tray, tema XDG, hotkeys) concluída
+- Próximo: Fase 1.3 — client OpenAI-compatível + Ollama
 
 ---
 
@@ -58,12 +59,12 @@ O killer feature do MVP é screenshot → texto. Ollama aceita imagem na API e t
 
 ### Fase 1.2 — Interface básica (Plasma e GNOME)
 
-- [ ] Janela flutuante principal com campo de input — `744550545750102016`
-- [ ] Configurar janela como overlay always-on-top — `744550546437967872`
-- [ ] Seguir o tema do sistema (GNOME e KDE via XDG portal) — `744550547155193856`
-- [ ] Ícone na system tray com menu abrir/fechar — `744550547922751488`
-- [ ] Atalho global Ctrl+Alt+L para abrir/fechar a janela — `744550548610617344`
-- [ ] Suporte à tecla Copilot para abrir o Lumus — `744550549285900288`
+- [x] Janela flutuante principal com campo de input — `744550545750102016`
+- [x] Configurar janela como overlay always-on-top — `744550546437967872`
+- [x] Seguir o tema do sistema (GNOME e KDE via XDG portal) — `744550547155193856`
+- [x] Ícone na system tray com menu abrir/fechar — `744550547922751488`
+- [x] Atalho global Ctrl+Alt+L para abrir/fechar a janela — `744550548610617344`
+- [x] Suporte à tecla Copilot para abrir o Lumus — `744550549285900288`
 
 ### Fase 1.3 — Runtime de IA
 

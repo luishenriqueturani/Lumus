@@ -82,8 +82,8 @@ Tarefas detalhadas: [`todo.md`](./todo.md) (espelho do [Task Hive](http://orange
 ### Fase 1 — MVP de UI e runtime
 
 - [x] Projeto Tauri (Rust + React/TS) e toolchain.
-- [ ] Overlay flutuante, tray, hotkey (`Ctrl+Alt+L` / tecla Copilot).
-- [ ] Tema do sistema via portal XDG (Plasma e GNOME).
+- [x] Overlay flutuante, tray, hotkey (`Ctrl+Alt+L` / tecla Copilot).
+- [x] Tema do sistema via portal XDG (Plasma e GNOME).
 - [ ] Client OpenAI-compatível + ping/geração no Ollama.
 
 ### Fase 2 — Tela e hotkey
