@@ -84,7 +84,7 @@ Tarefas detalhadas: [`todo.md`](./todo.md) (espelho do [Task Hive](http://orange
 - [x] Projeto Tauri (Rust + React/TS) e toolchain.
 - [x] Overlay flutuante, tray, hotkey (`Ctrl+Alt+L` / tecla Copilot).
 - [x] Tema do sistema via portal XDG (Plasma e GNOME).
-- [ ] Client OpenAI-compatível + ping/geração no Ollama.
+- [x] Client OpenAI-compatível + ping/geração no Ollama.
 
 ### Fase 2 — Tela e hotkey
 

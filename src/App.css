@@ -73,9 +73,44 @@ body {
   user-select: none;
 }
 
+.title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
 .brand {
   font-weight: 650;
   letter-spacing: 0.02em;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.pill.online i {
+  background: #3d9a55;
+}
+
+.pill.offline i {
+  background: #c64600;
 }
 
 .icon-btn {
@@ -142,8 +177,52 @@ button[type="submit"] {
   cursor: pointer;
 }
 
-button[type="submit"]:hover {
+button[type="submit"]:hover:not(:disabled) {
   filter: brightness(1.05);
+}
+
+button[type="submit"]:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.banner,
+.result {
+  margin: 0 14px 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  overflow: auto;
+  max-height: 110px;
+}
+
+.banner {
+  background: color-mix(in srgb, var(--fg) 6%, var(--bg));
+}
+
+.banner.error {
+  background: color-mix(in srgb, #c64600 14%, var(--bg));
+}
+
+.hint-line {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.result {
+  background: color-mix(in srgb, var(--fg) 6%, var(--bg));
+}
+
+.result .model {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.result p {
+  margin: 0;
+  white-space: pre-wrap;
 }
 
 .notice {

@@ -43,7 +43,8 @@ O killer feature do MVP é screenshot → texto. Ollama aceita imagem na API e t
 - Pesquisa de runtimes de IA concluída (Ollama + visão)
 - Pesquisa de conversa por voz concluída (pipeline Whisper + Ollama + TTS; pós-MVP)
 - Fase 1.2 (overlay, tray, tema XDG, hotkeys) concluída
-- Próximo: Fase 1.3 — client OpenAI-compatível + Ollama
+- Fase 1.3 (client OpenAI-compatível + ping/geração) concluída
+- Próximo: Fase 2.1 — captura de tela via portal XDG
 
 ---
 
@@ -68,10 +69,10 @@ O killer feature do MVP é screenshot → texto. Ollama aceita imagem na API e t
 
 ### Fase 1.3 — Runtime de IA
 
-- [ ] Cliente LLM OpenAI-compatível (Ollama agora, llama.cpp depois) — `744554494439854080`
-- [ ] Ping do runtime local (Ollama) e status na UI — `744550549965377536`
-- [ ] Geração de texto via API OpenAI-compatível (Ollama) — `744550550665826304`
-- [ ] Tratamento de erros e timeouts do runtime local — `744550551362080768`
+- [x] Cliente LLM OpenAI-compatível (Ollama agora, llama.cpp depois) — `744554494439854080`
+- [x] Ping do runtime local (Ollama) e status na UI — `744550549965377536`
+- [x] Geração de texto via API OpenAI-compatível (Ollama) — `744550550665826304`
+- [x] Tratamento de erros e timeouts do runtime local — `744550551362080768`
 
 ### Fase 2.1 — Captura de tela (portal, não CLI de uma DE)
 
@@ -98,7 +99,8 @@ O killer feature do MVP é screenshot → texto. Ollama aceita imagem na API e t
 
 ### Fase 3.3 — Preferências
 
-- [ ] Tela de configurações (runtime, modelo, atalhos, notificações, API cloud) — `744550559884906496`
+- [ ] Tela de configurações (runtime, atalhos, notificações, API cloud) — `744550559884906496`
+- [ ] Gerenciar modelos nas configurações (baixar, remover, definir o ativo; sugerir qwen2.5vl:7b) — *Task Hive offline, ID na próxima sync*
 - [ ] Persistir preferências localmente — `744550560581160960`
 
 ### Fase 4 — Testes, docs e distribuição

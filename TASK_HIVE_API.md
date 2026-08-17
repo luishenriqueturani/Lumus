@@ -341,6 +341,6 @@ Fonte das tarefas locais: [`docs/TODO.md`](./docs/TODO.md).
 | ID | `739533154041335808` |
 | UI | http://orangepi.local:8080/projects |
 | Colunas | A Fazer (`744550540020682752`) → Em Progresso (`744550540301701120`) → Concluído (`744550540536582144`) · Futuro (`744550540796628992`) |
-| Tarefas | 52: ambiente + pesquisas + Fase 1.2 em **Concluído** (11); MVP restante em **A Fazer** (21); pós-MVP em **Futuro** (20) |
+| Tarefas | 53: ambiente + pesquisas + Fases 1.2–1.3 em **Concluído** (15); MVP restante em **A Fazer** (18, incl. gestão de modelos na UI); pós-MVP em **Futuro** (20). Card novo de modelos ainda sem ID — Task Hive estava offline em 2026-08-17 12:05. |
 
 Fonte das tarefas locais: [`todo.md`](./todo.md).
