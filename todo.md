@@ -7,7 +7,7 @@ Fonte local das tarefas do quadro Task Hive. Cada item abaixo é um card; ao con
 | Projeto | [Lumus](http://orangepi.local:8080/projects) |
 | ID | `739533154041335808` |
 | Colunas | A Fazer (`744550540020682752`) → Em Progresso (`744550540301701120`) → Concluído (`744550540536582144`) · Futuro (`744550540796628992`) |
-| Última sincronização | 2026-08-17 14:05 |
+| Última sincronização | 2026-08-17 14:20 |
 
 **Fluxo:** implementar → marcar aqui → `PATCH` stage / `POST .../completions` no Task Hive. Não deixar este arquivo e o quadro divergirem.
 
@@ -46,7 +46,8 @@ O killer feature do MVP é screenshot → texto. Ollama aceita imagem na API e t
 - Fase 1.3 (client OpenAI-compatível + ping/geração) concluída
 - Fase 2.1 (captura via portal XDG + fallback CLI + Base64) concluída
 - Fase 2.2 (atalho global de captura, personalizável) concluída
-- Próximo: Fase 3.1 — análise multimodal
+- Fase 3.1 (visão qwen2.5vl:7b, streaming e templates) concluída
+- Próximo: Fase 3.2 — overlay de progresso, copiar resultado, notificações
 
 ---
 
@@ -89,9 +90,9 @@ O killer feature do MVP é screenshot → texto. Ollama aceita imagem na API e t
 
 ### Fase 3.1 — Análise multimodal
 
-- [ ] Configurar modelo de visão no Ollama (qwen2.5vl:7b) — `744550555636076544`
-- [ ] Enviar imagem Base64 + prompt (visão) com streaming — `744550556344913920`
-- [ ] Templates de prompts para estudo — `744550557045362688`
+- [x] Configurar modelo de visão no Ollama (qwen2.5vl:7b) — `744550555636076544`
+- [x] Enviar imagem Base64 + prompt (visão) com streaming — `744550556344913920`
+- [x] Templates de prompts para estudo — `744550557045362688`
 
 ### Fase 3.2 — UX
 
@@ -180,6 +181,7 @@ Fallback de screenshot só se o portal falhar: `grim`+`slurp` (wlroots), `specta
 src-tauri/src/
 ├── main.rs
 ├── lib.rs
+├── catalog.rs           # SQLite: modelos instalados + visão (Ollama /api/show)
 ├── commands/
 │   ├── mod.rs
 │   ├── llm.rs           # client OpenAI-compatível (Ollama / llama.cpp)
@@ -197,6 +199,7 @@ src/
 │   ├── TrayIcon.tsx
 │   ├── ResultPanel.tsx
 │   └── Settings.tsx
+├── prompts.ts           # templates de estudo
 ├── hooks/
 │   ├── useLlm.ts
 │   ├── useScreenshot.ts

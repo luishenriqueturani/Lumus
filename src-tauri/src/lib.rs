@@ -1,7 +1,10 @@
+mod catalog;
 mod commands;
 mod hotkey;
 mod overlay;
 mod tray;
+
+use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -13,6 +16,14 @@ pub fn run() {
         .setup(|app| {
             tray::install(app)?;
             hotkey::register(app.handle());
+            if let Ok(dir) = app.path().app_data_dir() {
+                if let Err(err) = app
+                    .state::<commands::LlmClient>()
+                    .attach_catalog(catalog::catalog_path(&dir))
+                {
+                    eprintln!("Lumus: catálogo de modelos: {err}");
+                }
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

@@ -1,15 +1,24 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useState } from "react";
 
 export type LlmStatus = {
   online: boolean;
   baseUrl: string;
   models: string[];
+  visionModel?: string | null;
+  visionReady?: boolean;
+  visionModels?: string[];
+  preferredVision?: string;
 };
 
 export type ChatReply = {
   model: string;
   text: string;
+};
+
+export type ChatImage = {
+  mime: string;
+  base64: string;
 };
 
 export type LlmError = {
@@ -62,6 +71,7 @@ export function useLlm() {
         online: false,
         baseUrl: "http://127.0.0.1:11434",
         models: [],
+        visionReady: false,
       });
       setError(asLlmError(caught));
     }
@@ -73,20 +83,35 @@ export function useLlm() {
     return () => window.clearInterval(id);
   }, [refreshStatus]);
 
-  const chat = useCallback(async (prompt: string) => {
-    setBusy(true);
-    setError(null);
-    setReply(null);
-    try {
-      const next = await invoke<ChatReply>("llm_chat", { prompt });
-      setReply(next);
-    } catch (caught) {
-      setError(asLlmError(caught));
-    } finally {
-      setBusy(false);
-      void refreshStatus();
-    }
-  }, [refreshStatus]);
+  const chat = useCallback(
+    async (prompt: string, image?: ChatImage | null) => {
+      setBusy(true);
+      setError(null);
+      setReply({ model: status?.visionModel || status?.models[0] || "…", text: "" });
+      try {
+        const onChunk = new Channel<string>();
+        onChunk.onmessage = (chunk) => {
+          setReply((current) =>
+            current
+              ? { ...current, text: current.text + chunk }
+              : { model: "…", text: chunk },
+          );
+        };
+        const next = await invoke<ChatReply>("llm_chat", {
+          prompt,
+          image: image ?? null,
+          onChunk,
+        });
+        setReply(next);
+      } catch (caught) {
+        setError(asLlmError(caught));
+      } finally {
+        setBusy(false);
+        void refreshStatus();
+      }
+    },
+    [refreshStatus, status?.models, status?.visionModel],
+  );
 
   return { status, busy, error, reply, chat, refreshStatus };
 }

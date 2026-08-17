@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useHotkey } from "./hooks/useHotkey";
 import { useLlm } from "./hooks/useLlm";
 import { useScreenshot } from "./hooks/useScreenshot";
+import { STUDY_TEMPLATES } from "./prompts";
 import "./App.css";
 
 async function hideOverlay() {
@@ -16,22 +17,40 @@ function App() {
   const hotkey = useHotkey();
   const online = status?.online === true;
   const hasModels = (status?.models.length ?? 0) > 0;
-  const canAsk = online && hasModels && !busy && !screenshot.busy && prompt.trim().length > 0;
+  const needsVision = Boolean(screenshot.shot);
+  const visionReady = status?.visionReady === true;
+  const canAsk =
+    online &&
+    hasModels &&
+    !busy &&
+    !screenshot.busy &&
+    (prompt.trim().length > 0 || Boolean(screenshot.shot)) &&
+    (!needsVision || visionReady);
   const bannerError = error ?? screenshot.error ?? hotkey.error;
+
+  async function ask(nextPrompt = prompt) {
+    if (!online || !hasModels || busy || screenshot.busy) {
+      return;
+    }
+    if (!nextPrompt.trim() && !screenshot.shot) {
+      return;
+    }
+    await chat(nextPrompt, screenshot.shot);
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (!canAsk) {
       return;
     }
-    await chat(prompt);
+    await ask();
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
       if (canAsk) {
-        void chat(prompt);
+        void ask();
       }
     }
   }
@@ -60,11 +79,28 @@ function App() {
           value={prompt}
           onChange={(event) => setPrompt(event.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Resuma, explique ou analise o que você está estudando…"
+          placeholder={
+            screenshot.shot
+              ? "Pergunte sobre a captura, ou use um template…"
+              : "Resuma, explique ou analise o que você está estudando…"
+          }
           rows={4}
           autoFocus
           disabled={busy || screenshot.busy}
         />
+        <div className="templates" role="group" aria-label="Templates de estudo">
+          {STUDY_TEMPLATES.map((template) => (
+            <button
+              key={template.id}
+              type="button"
+              className={prompt === template.prompt ? "template active" : "template"}
+              onClick={() => setPrompt(template.prompt)}
+              disabled={busy || screenshot.busy}
+            >
+              {template.label}
+            </button>
+          ))}
+        </div>
         <div className="actions">
           <button
             type="button"
@@ -75,7 +111,7 @@ function App() {
             {screenshot.busy ? "Capturando…" : "Capturar tela"}
           </button>
           <button type="submit" disabled={!canAsk}>
-            {busy ? "Pensando…" : "Perguntar"}
+            {busy ? "Pensando…" : screenshot.shot ? "Analisar tela" : "Perguntar"}
           </button>
         </div>
       </form>
@@ -84,7 +120,16 @@ function App() {
         <p className="banner">
           Runtime online, mas sem modelos.
           <span className="hint-line">
-            Sugestão: qwen2.5vl:7b. Por enquanto: ollama pull qwen2.5vl:7b — o download pela UI entra nas configurações.
+            Sugestão: {status.preferredVision ?? "qwen2.5vl:7b"}. Por enquanto: ollama pull qwen2.5vl:7b — o download pela UI entra nas configurações.
+          </span>
+        </p>
+      ) : null}
+
+      {status?.online && hasModels && !status.visionReady && !bannerError ? (
+        <p className="banner">
+          Sem modelo de visão para analisar a tela.
+          <span className="hint-line">
+            ollama pull {status.preferredVision ?? "qwen2.5vl:7b"}
           </span>
         </p>
       ) : null}
@@ -108,10 +153,10 @@ function App() {
         </figure>
       ) : null}
 
-      {reply ? (
+      {reply && (reply.text || busy) ? (
         <section className="result">
-          <p className="model">{reply.model}</p>
-          <p>{reply.text}</p>
+          <p className="model">{reply.model}{busy ? " · streaming" : ""}</p>
+          <p>{reply.text || "…"}</p>
         </section>
       ) : null}
 
@@ -140,7 +185,12 @@ function App() {
 function StatusPill({
   status,
 }: {
-  status: { online: boolean; models: string[] } | null;
+  status: {
+    online: boolean;
+    models: string[];
+    visionModel?: string | null;
+    visionReady?: boolean;
+  } | null;
 }) {
   if (!status) {
     return <span className="pill">Checando…</span>;
@@ -152,13 +202,20 @@ function StatusPill({
       </span>
     );
   }
-  const count = status.models.length;
+  if (status.models.length === 0) {
+    return (
+      <span className="pill online">
+        <i />
+        Online, sem modelos
+      </span>
+    );
+  }
   return (
     <span className="pill online">
       <i />
-      {count === 0
-        ? "Online, sem modelos"
-        : `Online · ${count} modelo${count === 1 ? "" : "s"}`}
+      {status.visionModel
+        ? `Online · ${status.visionModel}`
+        : "Online, sem visão"}
     </span>
   );
 }

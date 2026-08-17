@@ -1,0 +1,10 @@
+{
+  "preferredVision": "qwen2.5vl:7b",
+  "models": [
+    {
+      "id": "qwen2.5vl:7b",
+      "vision": true,
+      "preferred": true
+    }
+  ]
+}

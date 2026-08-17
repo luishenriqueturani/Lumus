@@ -93,7 +93,7 @@ Tarefas detalhadas: [`todo.md`](./todo.md) (espelho do [Task Hive](http://orange
 
 ### Fase 3 — Visão e UX
 
-- [ ] Modelo de visão (`qwen2.5vl:7b`) + streaming.
+- [x] Modelo de visão (`qwen2.5vl:7b`) + streaming.
 - [ ] Overlay de progresso, resultado (copiar), notificações, settings.
 
 ### Fase 4 — Qualidade e distribuição
