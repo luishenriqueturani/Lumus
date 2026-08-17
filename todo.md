@@ -7,7 +7,7 @@ Fonte local das tarefas do quadro Task Hive. Cada item abaixo é um card; ao con
 | Projeto | [Lumus](http://orangepi.local:8080/projects) |
 | ID | `739533154041335808` |
 | Colunas | A Fazer (`744550540020682752`) → Em Progresso (`744550540301701120`) → Concluído (`744550540536582144`) · Futuro (`744550540796628992`) |
-| Última sincronização | 2026-08-17 14:20 |
+| Última sincronização | 2026-08-17 15:06 |
 
 **Fluxo:** implementar → marcar aqui → `PATCH` stage / `POST .../completions` no Task Hive. Não deixar este arquivo e o quadro divergirem.
 
@@ -47,7 +47,8 @@ O killer feature do MVP é screenshot → texto. Ollama aceita imagem na API e t
 - Fase 2.1 (captura via portal XDG + fallback CLI + Base64) concluída
 - Fase 2.2 (atalho global de captura, personalizável) concluída
 - Fase 3.1 (visão qwen2.5vl:7b, streaming e templates) concluída
-- Próximo: Fase 3.2 — overlay de progresso, copiar resultado, notificações
+- Fase 3.2 (progresso com cancelar, copiar resultado, notificações) concluída
+- Próximo: Fase 3.3 — configurações, gestão de modelos, persistência
 
 ---
 
@@ -96,9 +97,9 @@ O killer feature do MVP é screenshot → texto. Ollama aceita imagem na API e t
 
 ### Fase 3.2 — UX
 
-- [ ] Overlay de progresso com cancelamento — `744550557762588672`
-- [ ] Painel de resultado com copiar e nova análise — `744550558467231744`
-- [ ] Notificações de sistema (sucesso e erro) — `744550559180263424`
+- [x] Overlay de progresso com cancelamento — `744550557762588672`
+- [x] Painel de resultado com copiar e nova análise — `744550558467231744`
+- [x] Notificações de sistema (sucesso e erro) — `744550559180263424`
 
 ### Fase 3.3 — Preferências
 

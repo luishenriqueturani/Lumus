@@ -10,6 +10,7 @@ use tauri::Manager;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(hotkey::plugin())
         .manage(commands::LlmClient::from_env())
         .manage(hotkey::Hotkeys::default())
@@ -29,6 +30,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::llm_status,
             commands::llm_chat,
+            commands::llm_cancel,
             commands::capture_screen,
             hotkey::hotkey_status,
             hotkey::set_capture_hotkey

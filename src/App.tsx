@@ -12,7 +12,8 @@ async function hideOverlay() {
 
 function App() {
   const [prompt, setPrompt] = useState("");
-  const { status, busy, error, reply, chat } = useLlm();
+  const [copied, setCopied] = useState(false);
+  const { status, busy, error, reply, chat, cancel, reset } = useLlm();
   const screenshot = useScreenshot();
   const hotkey = useHotkey();
   const online = status?.online === true;
@@ -36,6 +37,19 @@ function App() {
       return;
     }
     await chat(nextPrompt, screenshot.shot);
+  }
+
+  async function copyResult() {
+    if (!reply?.text) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(reply.text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
   }
 
   async function onSubmit(event: FormEvent) {
@@ -153,9 +167,47 @@ function App() {
         </figure>
       ) : null}
 
+      {busy ? (
+        <div className="progress" role="status" aria-live="polite">
+          <span className="spinner" aria-hidden />
+          <div>
+            <p>{screenshot.shot ? "Analisando a tela…" : "Gerando resposta…"}</p>
+            <p className="hint-line">
+              {reply?.text ? `${reply.text.length} caracteres` : "Aguardando o modelo"}
+            </p>
+          </div>
+          <button type="button" className="ghost" onClick={() => void cancel()}>
+            Cancelar
+          </button>
+        </div>
+      ) : null}
+
       {reply && (reply.text || busy) ? (
         <section className="result">
-          <p className="model">{reply.model}{busy ? " · streaming" : ""}</p>
+          <div className="result-head">
+            <p className="model">{reply.model}{busy ? " · streaming" : ""}</p>
+            <div className="result-actions">
+              <button
+                type="button"
+                className="linkish"
+                onClick={() => void copyResult()}
+                disabled={!reply.text}
+              >
+                {copied ? "Copiado" : "Copiar"}
+              </button>
+              <button
+                type="button"
+                className="linkish"
+                onClick={() => {
+                  setCopied(false);
+                  reset();
+                }}
+                disabled={busy}
+              >
+                Nova análise
+              </button>
+            </div>
+          </div>
           <p>{reply.text || "…"}</p>
         </section>
       ) : null}

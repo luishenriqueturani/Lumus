@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -19,6 +20,7 @@ pub struct LlmClient {
     http: Client,
     pub base_url: String,
     catalog: Arc<ModelCatalog>,
+    cancel: Arc<AtomicBool>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -201,6 +203,14 @@ impl LlmError {
         }
     }
 
+    fn cancelled() -> Self {
+        Self {
+            kind: "cancelled".into(),
+            message: "Análise cancelada.".into(),
+            hint: None,
+        }
+    }
+
     fn other(message: impl Into<String>) -> Self {
         Self {
             kind: "other".into(),
@@ -228,11 +238,24 @@ impl LlmClient {
             http,
             base_url,
             catalog: Arc::new(ModelCatalog::default()),
+            cancel: Arc::new(AtomicBool::new(false)),
         }
     }
 
     pub fn attach_catalog(&self, path: std::path::PathBuf) -> Result<(), String> {
         self.catalog.open(path)
+    }
+
+    pub fn cancel(&self) {
+        self.cancel.store(true, Ordering::SeqCst);
+    }
+
+    fn throw_if_cancelled(&self) -> Result<(), LlmError> {
+        if self.cancel.load(Ordering::SeqCst) {
+            Err(LlmError::cancelled())
+        } else {
+            Ok(())
+        }
     }
 
     pub async fn status(&self) -> Result<LlmStatus, LlmError> {
@@ -258,6 +281,7 @@ impl LlmClient {
         image: Option<ChatImage>,
         on_chunk: Channel<String>,
     ) -> Result<ChatReply, LlmError> {
+        self.cancel.store(false, Ordering::SeqCst);
         let mut prompt = prompt.trim().to_string();
         let has_image = image.as_ref().is_some_and(|img| !img.base64.is_empty());
         if prompt.is_empty() {
@@ -269,7 +293,9 @@ impl LlmClient {
         }
 
         let models = self.list_models().await?;
+        self.throw_if_cancelled()?;
         self.refresh_catalog(&models).await;
+        self.throw_if_cancelled()?;
         let model = if has_image {
             self.pick_vision_model(&models, model)?
         } else {
@@ -311,6 +337,7 @@ impl LlmClient {
             .send()
             .await
             .map_err(|err| map_reqwest(err, "gerar texto", &self.base_url))?;
+        self.throw_if_cancelled()?;
 
         let status = response.status();
         if !status.is_success() {
@@ -327,10 +354,12 @@ impl LlmClient {
         let mut model_name = model;
 
         while let Some(item) = stream.next().await {
+            self.throw_if_cancelled()?;
             let bytes = item.map_err(|err| map_reqwest(err, "gerar texto", &self.base_url))?;
             buffer.push_str(&String::from_utf8_lossy(&bytes));
 
             while let Some(idx) = buffer.find('\n') {
+                self.throw_if_cancelled()?;
                 let line = buffer[..idx].trim().to_string();
                 buffer.drain(..=idx);
                 consume_sse_line(&line, &mut full, &mut model_name, &on_chunk)?;

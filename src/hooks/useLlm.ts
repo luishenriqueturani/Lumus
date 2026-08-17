@@ -1,5 +1,9 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  isPermissionGranted,
+  requestPermission,
+} from "@tauri-apps/plugin-notification";
 
 export type LlmStatus = {
   online: boolean;
@@ -22,7 +26,7 @@ export type ChatImage = {
 };
 
 export type LlmError = {
-  kind: "offline" | "timeout" | "empty" | "http" | "other" | string;
+  kind: "offline" | "timeout" | "empty" | "http" | "other" | "cancelled" | string;
   message: string;
   hint?: string | null;
 };
@@ -46,11 +50,26 @@ function asLlmError(error: unknown): LlmError {
   return { kind: "other", message: "Falha inesperada ao falar com o runtime local." };
 }
 
+async function ensureNotifyPermission() {
+  if (!isTauri()) {
+    return;
+  }
+  try {
+    const granted = await isPermissionGranted();
+    if (!granted) {
+      await requestPermission();
+    }
+  } catch {
+    // Portal de notificação pode não estar disponível.
+  }
+}
+
 export function useLlm() {
   const [status, setStatus] = useState<LlmStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<LlmError | null>(null);
   const [reply, setReply] = useState<ChatReply | null>(null);
+  const busyRef = useRef(false);
 
   const refreshStatus = useCallback(async () => {
     if (!isTauri()) {
@@ -65,7 +84,6 @@ export function useLlm() {
     try {
       const next = await invoke<LlmStatus>("llm_status");
       setStatus(next);
-      setError(null);
     } catch (caught) {
       setStatus({
         online: false,
@@ -78,6 +96,7 @@ export function useLlm() {
   }, []);
 
   useEffect(() => {
+    void ensureNotifyPermission();
     void refreshStatus();
     const id = window.setInterval(() => void refreshStatus(), 10_000);
     return () => window.clearInterval(id);
@@ -85,6 +104,7 @@ export function useLlm() {
 
   const chat = useCallback(
     async (prompt: string, image?: ChatImage | null) => {
+      busyRef.current = true;
       setBusy(true);
       setError(null);
       setReply({ model: status?.visionModel || status?.models[0] || "…", text: "" });
@@ -104,8 +124,12 @@ export function useLlm() {
         });
         setReply(next);
       } catch (caught) {
-        setError(asLlmError(caught));
+        const next = asLlmError(caught);
+        if (next.kind !== "cancelled") {
+          setError(next);
+        }
       } finally {
+        busyRef.current = false;
         setBusy(false);
         void refreshStatus();
       }
@@ -113,5 +137,17 @@ export function useLlm() {
     [refreshStatus, status?.models, status?.visionModel],
   );
 
-  return { status, busy, error, reply, chat, refreshStatus };
+  const cancel = useCallback(async () => {
+    if (!isTauri()) {
+      return;
+    }
+    await invoke("llm_cancel");
+  }, []);
+
+  const reset = useCallback(() => {
+    setReply(null);
+    setError(null);
+  }, []);
+
+  return { status, busy, error, reply, chat, cancel, reset, refreshStatus };
 }

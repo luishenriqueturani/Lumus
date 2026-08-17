@@ -11,6 +11,7 @@
     "core:window:allow-set-focus",
     "core:window:allow-close",
     "core:event:allow-listen",
-    "opener:default"
+    "opener:default",
+    "notification:default"
   ]
 }
