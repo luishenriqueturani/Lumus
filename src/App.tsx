@@ -1,5 +1,6 @@
 import { FormEvent, KeyboardEvent, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { useHotkey } from "./hooks/useHotkey";
 import { useLlm } from "./hooks/useLlm";
 import { useScreenshot } from "./hooks/useScreenshot";
 import "./App.css";
@@ -12,10 +13,11 @@ function App() {
   const [prompt, setPrompt] = useState("");
   const { status, busy, error, reply, chat } = useLlm();
   const screenshot = useScreenshot();
+  const hotkey = useHotkey();
   const online = status?.online === true;
   const hasModels = (status?.models.length ?? 0) > 0;
   const canAsk = online && hasModels && !busy && !screenshot.busy && prompt.trim().length > 0;
-  const bannerError = error ?? screenshot.error;
+  const bannerError = error ?? screenshot.error ?? hotkey.error;
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -115,8 +117,21 @@ function App() {
 
       <footer className="hints">
         <span>Ctrl+Enter envia</span>
-        <span>Ctrl+Alt+L</span>
-        <span>Bandeja do sistema</span>
+        <span>{hotkey.status?.overlayLabel ?? "Ctrl+Alt+L"} overlay</span>
+        <button
+          type="button"
+          className={`hotkey-chip${hotkey.recording ? " recording" : ""}`}
+          onClick={() => hotkey.setRecording((value) => !value)}
+        >
+          {hotkey.recording
+            ? "Pressione o atalho… Esc cancela"
+            : `Captura ${hotkey.status?.captureLabel ?? "Ctrl+Alt+S"}`}
+        </button>
+        {hotkey.status && hotkey.status.capture !== hotkey.status.captureDefault ? (
+          <button type="button" className="linkish" onClick={() => hotkey.reset()}>
+            Padrão
+          </button>
+        ) : null}
       </footer>
     </div>
   );

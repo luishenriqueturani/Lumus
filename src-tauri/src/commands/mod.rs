@@ -1,5 +1,5 @@
 mod llm;
-mod screenshot;
+pub mod screenshot;
 
 pub use llm::{ChatReply, LlmClient, LlmError, LlmStatus};
 pub use screenshot::{Capture, CaptureError};

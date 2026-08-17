@@ -7,7 +7,7 @@ Fonte local das tarefas do quadro Task Hive. Cada item abaixo é um card; ao con
 | Projeto | [Lumus](http://orangepi.local:8080/projects) |
 | ID | `739533154041335808` |
 | Colunas | A Fazer (`744550540020682752`) → Em Progresso (`744550540301701120`) → Concluído (`744550540536582144`) · Futuro (`744550540796628992`) |
-| Última sincronização | 2026-08-17 12:21 |
+| Última sincronização | 2026-08-17 14:05 |
 
 **Fluxo:** implementar → marcar aqui → `PATCH` stage / `POST .../completions` no Task Hive. Não deixar este arquivo e o quadro divergirem.
 
@@ -45,7 +45,8 @@ O killer feature do MVP é screenshot → texto. Ollama aceita imagem na API e t
 - Fase 1.2 (overlay, tray, tema XDG, hotkeys) concluída
 - Fase 1.3 (client OpenAI-compatível + ping/geração) concluída
 - Fase 2.1 (captura via portal XDG + fallback CLI + Base64) concluída
-- Próximo: Fase 2.2 — ligar hotkey global à captura
+- Fase 2.2 (atalho global de captura, personalizável) concluída
+- Próximo: Fase 3.1 — análise multimodal
 
 ---
 
@@ -83,8 +84,8 @@ O killer feature do MVP é screenshot → texto. Ollama aceita imagem na API e t
 
 ### Fase 2.2 — Atalho global
 
-- [ ] Registrar hotkey global e ligar à captura de tela — `744550554218401792`
-- [ ] Permitir personalizar o atalho e tratar conflitos — `744550554910461952`
+- [x] Registrar hotkey global e ligar à captura de tela — `744550554218401792`
+- [x] Permitir personalizar o atalho e tratar conflitos — `744550554910461952`
 
 ### Fase 3.1 — Análise multimodal
 
@@ -198,7 +199,8 @@ src/
 │   └── Settings.tsx
 ├── hooks/
 │   ├── useLlm.ts
-│   └── useScreenshot.ts
+│   ├── useScreenshot.ts
+│   └── useHotkey.ts
 ├── services/
 │   └── tauri.ts
 └── styles/

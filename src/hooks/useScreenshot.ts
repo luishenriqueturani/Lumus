@@ -1,5 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { useCallback, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { useCallback, useEffect, useState } from "react";
 import type { LlmError } from "./useLlm";
 
 export type Capture = {
@@ -32,6 +33,44 @@ export function useScreenshot() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<LlmError | null>(null);
   const [shot, setShot] = useState<Capture | null>(null);
+
+  useEffect(() => {
+    if (!isTauri()) {
+      return;
+    }
+
+    let cancelled = false;
+    const acc: Array<() => void> = [];
+
+    const keep = (unlisten: () => void) => {
+      if (cancelled) {
+        unlisten();
+      } else {
+        acc.push(unlisten);
+      }
+    };
+
+    void listen("screenshot-started", () => {
+      setBusy(true);
+      setError(null);
+    }).then(keep);
+
+    void listen<Capture>("screenshot-captured", (event) => {
+      setShot(event.payload);
+      setBusy(false);
+      setError(null);
+    }).then(keep);
+
+    void listen<LlmError>("screenshot-error", (event) => {
+      setError(asCaptureError(event.payload));
+      setBusy(false);
+    }).then(keep);
+
+    return () => {
+      cancelled = true;
+      acc.forEach((unlisten) => unlisten());
+    };
+  }, []);
 
   const capture = useCallback(async () => {
     if (!isTauri()) {

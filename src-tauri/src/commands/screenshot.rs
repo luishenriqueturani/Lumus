@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use base64::engine::general_purpose::STANDARD;
@@ -42,7 +43,39 @@ impl CaptureError {
     }
 }
 
+static CAPTURE_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
+
+struct CaptureGuard;
+
+impl Drop for CaptureGuard {
+    fn drop(&mut self) {
+        CAPTURE_IN_FLIGHT.store(false, Ordering::SeqCst);
+    }
+}
+
 pub async fn capture<R: Runtime>(app: &AppHandle<R>) -> Result<Capture, CaptureError> {
+    capture_inner_ui(app, false).await
+}
+
+pub async fn capture_and_show<R: Runtime>(app: &AppHandle<R>) -> Result<Capture, CaptureError> {
+    capture_inner_ui(app, true).await
+}
+
+async fn capture_inner_ui<R: Runtime>(
+    app: &AppHandle<R>,
+    always_show: bool,
+) -> Result<Capture, CaptureError> {
+    if CAPTURE_IN_FLIGHT
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return Err(CaptureError::other(
+            "Já existe uma captura em andamento.",
+            None,
+        ));
+    }
+    let _guard = CaptureGuard;
+
     let window = app.get_webview_window("main");
     let was_visible = window
         .as_ref()
@@ -58,11 +91,8 @@ pub async fn capture<R: Runtime>(app: &AppHandle<R>) -> Result<Capture, CaptureE
 
     let result = capture_inner().await;
 
-    if was_visible {
-        if let Some(win) = &window {
-            let _ = win.show();
-            let _ = win.set_focus();
-        }
+    if always_show || was_visible {
+        crate::overlay::show(app);
     }
 
     result

@@ -89,7 +89,7 @@ Tarefas detalhadas: [`todo.md`](./todo.md) (espelho do [Task Hive](http://orange
 ### Fase 2 — Tela e hotkey
 
 - [x] Screenshot pelo portal XDG (fallback CLI).
-- [ ] Hotkey global dispara a captura.
+- [x] Hotkey global dispara a captura.
 
 ### Fase 3 — Visão e UX
 
